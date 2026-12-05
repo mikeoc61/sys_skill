@@ -114,3 +114,8 @@ where it happened, in sys_agent's record format (see sys_agent's
     (`write_stdin`) is not checked again, and some tool paths may opt out.
   - run.py's own deny check and audit log work under Codex as anywhere,
     since they do not depend on the host agent.
+
+## License
+
+MIT. See [LICENSE](LICENSE). Scripts copied from
+[sys_agent](https://github.com/mikeoc61/sys_agent) carry the same license.
