@@ -16,6 +16,10 @@ This is a backstop for a few irrecoverable patterns, not a sandbox: it does
 not try to see through eval, xargs, find -exec, scripts on disk or other
 indirection. A hook failure allows the command (exit 1, non-blocking) so a
 bug here cannot take Bash away from the session.
+
+Each block is appended to the local audit log (run.py's audit(), "via":
+"hook", with the Claude Code session id). Allowed commands are not logged
+here; run.py logs the ones it runs.
 """
 
 from __future__ import annotations
@@ -29,7 +33,7 @@ import sys
 
 sys.path.insert(0, os.path.join(
     os.path.dirname(os.path.abspath(__file__)), os.pardir, "scripts"))
-from run import _deny_real_argv, is_denied  # noqa: E402
+from run import _deny_real_argv, audit, is_denied  # noqa: E402
 
 MAX_DEPTH = 4
 _SHELLS = frozenset(("sh", "bash", "zsh", "dash", "ksh"))
@@ -150,6 +154,8 @@ def main() -> int:
               file=sys.stderr)
         return 1
     if why:
+        audit("deny", cmd, via="hook", reason=why,
+              session_id=event.get("session_id"), cwd=event.get("cwd"))
         json.dump({"hookSpecificOutput": {
             "hookEventName": "PreToolUse",
             "permissionDecision": "deny",

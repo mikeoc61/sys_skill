@@ -25,6 +25,7 @@ SCRIPTS = os.path.join(ROOT, "sys-host", "scripts")
 HOOK = os.path.join(ROOT, "sys-host", "hooks", "deny_hook.py")
 sys.path[:0] = [SCRIPTS, os.path.dirname(HOOK)]
 sys.dont_write_bytecode = True
+os.environ["SYS_AUDIT_LOG"] = "off"     # never touch the real audit log
 
 import run          # noqa: E402
 import deny_hook    # noqa: E402

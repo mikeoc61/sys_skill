@@ -9,8 +9,8 @@ this skill there is no approval prompt, so the deny list is the last check
 before a command runs. Stdlib only, Python 3.9+, POSIX.
 
 Usage:
-  run.py [--timeout SECONDS] -- COMMAND...      (words joined with spaces)
-  run.py [--timeout SECONDS] --b64 BASE64       (command base64-encoded)
+  run.py [--timeout SECONDS] [--no-audit] -- COMMAND...  (words joined)
+  run.py [--timeout SECONDS] [--no-audit] --b64 BASE64   (base64-encoded)
 
 A command matching the hard-deny list is not run (exit 126). Otherwise it
 runs under /bin/sh in its own session with stdin at /dev/null.
@@ -18,14 +18,18 @@ On timeout (exit 124) or when a stream passes OUTPUT_CAPTURE_MAX_BYTES
 (exit 125) the whole process group is stopped. Prints one JSON object
 {returncode, stdout, stderr, truncated}, each stream clipped to
 OUTPUT_MAX_CHARS by cutting the middle, and exits with the command's code.
+Each run or block appends one JSON line to the audit log on this host
+(see audit()); --no-audit or SYS_AUDIT_LOG=off skips it.
 """
 
 from __future__ import annotations
 
 import base64
 import binascii
+import datetime
 import json
 import os
+import platform
 import re
 import shlex
 import signal
@@ -384,8 +388,53 @@ def execute(cmd: str) -> CmdResult:
 # Command-line entry point (not in sys_agent)
 # -----------------------------------------------------------------------------
 
-USAGE = ("usage: run.py [--timeout SECONDS] -- COMMAND...\n"
-         "       run.py [--timeout SECONDS] --b64 BASE64")
+USAGE = ("usage: run.py [--timeout SECONDS] [--no-audit] -- COMMAND...\n"
+         "       run.py [--timeout SECONDS] [--no-audit] --b64 BASE64")
+
+# Audit log: sys_agent's JSON-lines record format (docs/technical-reference.md,
+# "Audit log"), written by this skill rather than copied from sys_agent,
+# whose writer prints through its REPL. Differences: provider and model are
+# unknown here and omitted; "via" says which part wrote the record ("run.py"
+# or "hook"); actions are only "run" and "deny", since approvals happen in
+# the host agent, out of sight. Observability, not a control.
+AUDIT_LOG_DEFAULT = "~/.config/sys_skill/audit.log"
+_AUDIT_OFF_VALUES = frozenset(("", "off", "0", "false", "none"))
+
+
+def audit(action: str, command: str, *, via: str, **fields: Any) -> None:
+    """Append one record to the audit log on this host. SYS_AUDIT_LOG sets
+    the path or turns logging off; SYS_AUDIT_BODY=on adds stdout/stderr
+    (capped at OUTPUT_MAX_CHARS; they may carry secrets). Fields that are
+    None are left out. Never raises: a failure is one line on stderr, and
+    the command's result is unaffected."""
+    try:
+        raw = os.environ.get("SYS_AUDIT_LOG", AUDIT_LOG_DEFAULT)
+        if raw.strip().lower() in _AUDIT_OFF_VALUES:
+            return
+        path = os.path.expanduser(os.path.expandvars(raw.strip()))
+        rec: dict[str, Any] = {
+            "ts": datetime.datetime.now(datetime.timezone.utc)
+                  .strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "host": platform.node(),
+            "via": via,
+            "action": action,
+            "command": command,
+        }
+        body = os.environ.get("SYS_AUDIT_BODY", "off").strip().lower() == "on"
+        for k, v in fields.items():
+            if v is None:
+                continue
+            if k in ("stdout", "stderr"):
+                if not body:
+                    continue
+                v = v[:OUTPUT_MAX_CHARS]
+            rec[k] = v
+        os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+        with open(path, "a", encoding="utf-8") as f:
+            f.write(json.dumps(rec, ensure_ascii=False) + "\n")
+    except Exception as e:                  # noqa: BLE001
+        print(f"[audit: write failed ({e}); command unaffected]",
+              file=sys.stderr)
 
 
 def _interrupt(signum: int, frame: Any) -> None:
@@ -404,6 +453,7 @@ def main(argv: list[str]) -> int:
     except ValueError:
         pass
     cmd = None
+    use_audit = True
     args = list(argv)
     while args:
         a = args.pop(0)
@@ -422,6 +472,8 @@ def main(argv: list[str]) -> int:
             except (binascii.Error, UnicodeDecodeError) as e:
                 print(f"run.py: bad --b64 value: {e}", file=sys.stderr)
                 return 2
+        elif a == "--no-audit":
+            use_audit = False
         elif a in ("-h", "--help"):
             print(USAGE)
             return 0
@@ -433,6 +485,8 @@ def main(argv: list[str]) -> int:
         return 2
     deny = is_denied(cmd)
     if deny:
+        if use_audit:
+            audit("deny", cmd, via="run.py", reason=deny)
         print(CmdResult(cmd, 126, "", (
             f"BLOCKED by the sys-host deny list: {deny}. The command was not "
             "run. This is not overridable from the agent; if the operation "
@@ -441,11 +495,20 @@ def main(argv: list[str]) -> int:
         return 126
     for sig in (signal.SIGTERM, signal.SIGHUP):
         signal.signal(sig, _interrupt)
+    note = None
     try:
         result = execute(cmd)
     except KeyboardInterrupt:
         result = CmdResult(cmd, 130, "", "INTERRUPTED: command group stopped")
-    print(result.as_tool_payload())
+        note = "interrupted (command group stopped)"
+    for sig in (signal.SIGTERM, signal.SIGHUP):
+        signal.signal(sig, signal.SIG_DFL)  # the group is gone; just exit
+    payload = result.as_tool_payload()      # sets result.truncated
+    print(payload, flush=True)
+    if use_audit:
+        audit("run", cmd, via="run.py", returncode=result.returncode,
+              truncated=result.truncated, note=note,
+              stdout=result.stdout, stderr=result.stderr)
     rc = result.returncode
     if rc < 0:                          # killed by signal N: shell convention
         rc = 128 - rc

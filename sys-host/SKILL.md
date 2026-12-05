@@ -43,6 +43,12 @@ from the session: do not rephrase or obfuscate it to get past the check.
 Tell the user what was blocked and, if the operation is really intended,
 give them the command to run in their own terminal.
 
+run.py and the hook append each run and each block to
+`~/.config/sys_skill/audit.log` on the host where it happened. When the
+user asks what was run or blocked on a host, read that log (`tail`, or
+`jq 'select(.action=="deny")'`). Do not pass `--no-audit` unless the user
+asked for it.
+
 - Remote host (always; teardown then happens on the remote side):
   `ssh <host> python3 - --b64 "$(printf '%s' '<command>' | base64)" < <skill-dir>/scripts/run.py`
   Base64 avoids a second layer of shell quoting over ssh.

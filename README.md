@@ -23,8 +23,10 @@ facts and field-tested rules.
   `run.py -- / --b64 <literal>` wrappers.
 - `sys-host/.claude-plugin/plugin.json`: makes `sys-host/` a plugin whose
   root is also its skill (`"skills": ["./"]`).
-- `tests/test_deny.py`: deny-list tests (NO-SPAWN: `execute()` is stubbed;
-  includes mutation checks). Run `python3 -B tests/test_deny.py`.
+- `tests/test_deny.py`, `tests/test_audit.py`: deny-list and audit-log
+  tests (NO-SPAWN: `execute()` is stubbed; deny tests include mutation
+  checks; neither touches the real audit log). Run
+  `python3 -B tests/test_deny.py` and `python3 -B tests/test_audit.py`.
 - `sys-host/references/host-notes.md`: domain notes loaded on demand.
 
 ## Install (Claude Code)
@@ -39,6 +41,27 @@ sessions, or after `/reload-plugins`. The hook then applies to every Bash
 call in every session, not only host tasks. Disable it with
 `claude plugin disable sys-host@skills-dir`.
 
+## Audit log
+
+One JSON line per event in `~/.config/sys_skill/audit.log` on the host
+where it happened, in sys_agent's record format (see sys_agent's
+`docs/technical-reference.md`, "Audit log"). Observability, not a control.
+
+- run.py logs every command it handles: `action` `run` (with `returncode`,
+  `truncated`, and `note` when interrupted) or `deny` (with `reason`). Run
+  over ssh, it logs on the remote host, which creates
+  `~/.config/sys_skill/` there on first use.
+- The hook logs only the Bash calls it blocks (`deny`, with `reason`,
+  `session_id`, `cwd`), on this machine. Ordinary Bash calls are not
+  logged.
+- Differences from sys_agent: no `provider`/`model` (the host agent's
+  model is not visible here); a `via` field (`run.py` or `hook`); no
+  `edit`/`skip`/`abort`, since approvals happen in the host agent.
+- `SYS_AUDIT_LOG=<path>|off` and `SYS_AUDIT_BODY=on` (adds stdout/stderr
+  capped at 8000 characters; they may carry secrets) work as in sys_agent.
+  Environment variables do not cross ssh; `run.py --no-audit` skips one
+  record. Not rotated; `jq 'select(.action=="deny")'` lists blocks.
+
 ## Status
 
 - Collector verified identical to sys_agent's `gather_host_facts()` (stable
@@ -51,7 +74,8 @@ call in every session, not only host tasks. Disable it with
   `_DENY_*`, `_deny_*`, `is_denied()`); `tests/test_deny.py` passes.
   Hook confirmed live in Claude Code 2.1.311 (direct, `bash -c` and
   `ssh` forms blocked; ordinary commands unaffected).
-- Not yet carried over: the audit log.
+- Audit log: `tests/test_audit.py` passes; confirmed live (hook deny
+  record on the Mac, run.py `run` record on myhost).
 - Both scripts are copies: re-sync by hand when the matching sys_agent
   sections change.
 - Codex: skill directory and hook support not yet verified.
