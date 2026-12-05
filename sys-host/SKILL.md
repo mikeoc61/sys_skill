@@ -115,6 +115,7 @@ asked for it.
 
 Read [references/host-notes.md](references/host-notes.md) when the task
 touches any of: systemd service scope and logs, failed units, memory
-pressure and cgroup limits, swap, cloud VMs, disk SMART/NVMe health or
+pressure and cgroup limits, swap, a slow Mac (CPU, thermal, disk
+space, caches, Spotlight), cloud VMs, disk SMART/NVMe health or
 USB-bridged drives, Raspberry Pi telemetry, Darwin networking and Wi-Fi
 redaction, or interface names.

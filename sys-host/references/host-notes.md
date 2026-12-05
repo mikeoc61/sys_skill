@@ -84,6 +84,55 @@ measures, one command each:
   quitting apps or closing tabs, and a restart clears swap built up over
   a long uptime (a change: only on request).
 
+### Performance on macOS ("my Mac is slow")
+
+Measure before suggesting anything, in this order, and name the
+bottleneck you found before any remedy:
+
+1. Memory: the measures above (pressure level first).
+2. CPU: `top -l 2 -o cpu -n 10 -stats pid,command,cpu` and read the
+   second sample only (the first sample's %CPU is meaningless). Usual
+   suspects: `mds`/`mds_stores`/`mdworker` (Spotlight), `backupd` (Time
+   Machine), `bird`/`cloudd` (iCloud), `photoanalysisd`, `WindowServer`
+   (high with many displays or windows), browser helpers. `kernel_task`
+   high often means thermal management holding the CPU back, not real
+   kernel work.
+3. Thermal: `pmset -g therm` ("No thermal warning level has been
+   recorded" is fine); `pmset -g thermlog` follows changes.
+   `powermetrics` needs sudo.
+4. Disk space: `df -h /System/Volumes/Data` (on Apple silicon `df /`
+   shows the sealed system volume, which always looks nearly empty).
+   Under roughly 10% free, swap and updates suffer. Find the biggest
+   folders with `du -sh ~/Library/Caches/* ~/Library/Application\ Support/* 2>/dev/null | sort -h | tail`.
+5. Background work: `tmutil status` (`Running = 1` is a backup in
+   progress), `mdutil -s /` (indexing state), `launchctl list` for
+   agents. A busy Spotlight or backup is usually temporary: say so and
+   recheck later instead of acting.
+
+Remedies, each tied to a measured symptom and each a change (only on
+request):
+
+- Spotlight stuck at high CPU for hours: `sudo mdutil -E /` rebuilds the
+  index (sudo needs a password: give the user the command). Rebuilding
+  makes things slower for a while before they get better.
+- Names resolving wrong or slowly after a network or VPN change:
+  `sudo dscacheutil -flushcache; sudo killall -HUP mDNSResponder` (the
+  user runs it). Not a speed fix for anything else.
+- Low disk space: report the largest folders and let the user choose
+  what to remove. Do not delete files in `~/Library/Caches` or elsewhere
+  yourself: apps rebuild those caches, some hold offline data, and it
+  frees space without making anything faster.
+- System processes grown over a long uptime (`WindowServer`,
+  `loginwindow`, kernel wired memory): a restart is the honest fix.
+- A runaway app or agent: name it and its owner; quitting it or removing
+  a launch agent is the user's choice.
+
+Do not suggest these folk remedies: `sudo purge` (it drops a file cache
+that was already reclaimable, so the system reads it all back), "RAM
+cleaner" apps, routine cache deletion, `periodic daily weekly monthly`
+(the system already runs it), or repairing disk permissions (gone since
+OS X 10.11).
+
 ## Cloud VMs
 
 `hardware.cloud` (aws, gcp, azure, oci) is classified from DMI. Storage is
