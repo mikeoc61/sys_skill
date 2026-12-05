@@ -98,7 +98,9 @@ where it happened, in sys_agent's record format (see sys_agent's
     as a `deny` record with the Codex session id. The hook runs only after
     it is trusted in Codex's `/hooks`; the trust is saved in
     `~/.codex/config.toml` under `[hooks.state]` with content hashes, so a
-    changed hook will likely need trusting again after a reinstall.
+    changed hook needs trusting again after a reinstall. `/hooks` labels
+    the hook with its `statusMessage` ("sys-host deny-list check"), but
+    only once it is trusted; before that it shows "Unnamed hook".
   - OpenAI's docs call hooks "a useful guardrail, not a complete
     enforcement boundary": input later written to a running command
     (`write_stdin`) is not checked again, and some tool paths may opt out.
