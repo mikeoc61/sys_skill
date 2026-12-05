@@ -1,5 +1,5 @@
 {
-  "description": "Refuse Bash commands on sys_agent's hard-deny list (rm -rf /, mkfs, dd onto a block device, fork bomb).",
+  "description": "Refuse Bash commands on sys_agent's hard-deny list (rm -rf /, mkfs, dd onto a block device, fork bomb), and say at session start when GitHub has a newer sys-host.",
   "hooks": {
     "PreToolUse": [
       {
@@ -10,6 +10,19 @@
             "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/deny_hook.py\"",
             "timeout": 10,
             "statusMessage": "sys-host deny-list check"
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "matcher": "startup",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/update_check.py\"",
+            "timeout": 10,
+            "statusMessage": "sys-host update check"
           }
         ]
       }

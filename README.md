@@ -58,9 +58,28 @@ codex plugin marketplace add mikeoc61/sys_skill
 codex plugin add sys-host@sys-skill
 ```
 
-Open `/hooks` in Codex and trust the plugin’s hook to activate shell checks. It
-may appear as **Unnamed hook** before trust and **sys-host deny-list check**
-afterward.
+Open `/hooks` in Codex and trust the plugin’s two hooks: the shell check
+(**sys-host deny-list check**) and the update check (**sys-host update
+check**). Before trust they may appear as **Unnamed hook**.
+
+## Updates
+
+When a session starts, the plugin checks GitHub at most once a day and, if a
+newer version exists, shows a one-line notice with the update commands. The
+request carries nothing from your machine; set `SYS_UPDATE_CHECK=off` to turn
+it off. To update by hand:
+
+```bash
+claude plugin marketplace update sys-skill
+claude plugin update sys-host@sys-skill
+```
+
+```bash
+codex plugin marketplace upgrade sys-skill
+codex plugin add sys-host@sys-skill
+```
+
+Then restart Claude Code or start a new Codex session.
 
 ## Try it
 
@@ -97,8 +116,9 @@ data. See [audit settings](docs/maintenance.md#audit-log-reference) for details.
 - **You want to disable the Claude Code plugin and hook.** Run
   `claude plugin disable sys-host@sys-skill`.
 - **Codex still shows an old version.** Run
-  `codex plugin add sys-host@sys-skill` again to refresh the cached copy. If the
-  hook configuration changed, open `/hooks` and trust it again.
+  `codex plugin marketplace upgrade sys-skill`, then
+  `codex plugin add sys-host@sys-skill`. If the hook configuration changed,
+  open `/hooks` and trust it again.
 - **A diagnostic command fails in Codex.** Its sandbox can block commands such
   as `ps`, `top`, and `pmset -g therm`. If your session supports approval, the
   agent can ask to run the diagnostic outside the sandbox. You can also run the

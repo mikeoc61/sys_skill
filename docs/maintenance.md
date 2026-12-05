@@ -19,6 +19,14 @@
   runner’s deny check. [The hook configuration](../sys-host/hooks/hooks.json)
   registers it for `PreToolUse` on Bash. The hook also checks literal commands
   in `sh -c`, `ssh host <command>`, and `run.py` wrappers.
+- [`sys-host/hooks/update_check.py`](../sys-host/hooks/update_check.py) runs
+  at `SessionStart` (matcher `startup`). It compares the installed manifest's
+  `version` with the one on GitHub `main` (raw.githubusercontent.com, at most
+  once per 24 hours, cached in `~/.config/sys_skill/update-check.json`, 3 s
+  timeout) and prints a `systemMessage` notice when GitHub is newer. It is
+  silent on any failure, skips development checkouts (a `.git` beside the
+  plugin folder), and honours `SYS_UPDATE_CHECK=off`. `--status` prints the
+  result for debugging.
 - The [Claude Code manifest](../sys-host/.claude-plugin/plugin.json) and [Codex
   manifest](../sys-host/.codex-plugin/plugin.json) live under `sys-host/`. Their
   marketplace manifests are at
@@ -55,10 +63,26 @@ Run from the repository root.
 ```bash
 python3 -B tests/test_deny.py
 python3 -B tests/test_audit.py
+python3 -B tests/test_update.py
 ```
 
 The tests stub command execution and use isolated audit paths. The deny-list
 tests include mutation checks.
+
+## Releasing
+
+Users get a change only after the version goes up: Claude Code compares
+versions before updating, and the update check compares versions to decide
+whether to show its notice.
+
+1. Bump `version` in both
+   [`.claude-plugin/plugin.json`](../sys-host/.claude-plugin/plugin.json) and
+   [`.codex-plugin/plugin.json`](../sys-host/.codex-plugin/plugin.json);
+   `tests/test_update.py` fails if they differ.
+2. Run the tests, commit, and push to `main`. Optionally tag the commit
+   (`git tag v0.2.0 && git push --tags`).
+3. If `hooks.json` changed, Codex users must trust the hooks again in
+   `/hooks`; say so in the release notes.
 
 ## Audit log reference
 
