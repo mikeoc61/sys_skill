@@ -78,7 +78,9 @@ where it happened, in sys_agent's record format (see sys_agent's
   record on the Mac, run.py `run` record on myhost).
 - Both scripts are copies: re-sync by hand when the matching sys_agent
   sections change.
-- Codex (codex-cli 0.171.0-alpha bundled with ChatGPT.app 26.1120):
+- Codex (codex-cli 0.171.0-alpha bundled with ChatGPT.app 26.1120, and
+  Homebrew codex-cli 0.174.0; both share `~/.codex`, so one install and
+  one hook trust serve both):
   - Skill: verified. Codex finds it through `.agents/skills/sys-host`
     (repo level, or `~/.agents/skills` for the user) and lists it as
     `sys-host:sys-host`. It does not read `~/.claude/skills`.
