@@ -24,7 +24,29 @@ installed tools, hardware identity, disks and service names. Re-run it if
 the host changed (reboot, package install, new disk) or the snapshot is
 from much earlier in the session.
 
-## 2. Rules
+## 2. Run commands through the runner
+
+`scripts/run.py` runs one command the way sys_agent does: stdin at
+/dev/null (a command that prompts fails at once instead of hanging), a
+timeout (default 120 s, `--timeout S`), the whole process group stopped on
+timeout or interrupt so helpers are not orphaned, and capture stopped past
+4 MiB per stream. It prints one JSON object `{returncode, stdout, stderr,
+truncated}` with each stream cut to 8000 characters from the middle, and
+exits with the command's code: 124 timeout, 125 output limit (narrow the
+command and rerun), 130 interrupted.
+
+- Remote host (always; teardown then happens on the remote side):
+  `ssh <host> python3 - --b64 "$(printf '%s' '<command>' | base64)" < <skill-dir>/scripts/run.py`
+  Base64 avoids a second layer of shell quoting over ssh.
+- Local host: `python3 <skill-dir>/scripts/run.py -- '<command>'`. Use it
+  for anything that may run long, hang or print a lot (logs, package
+  operations, `find` over large trees); quick bounded reads can run
+  directly.
+- For a command expected to exceed two minutes, pass `--timeout` and set
+  the host's own tool timeout above it, so the runner times out first and
+  reports what it captured.
+
+## 3. Rules
 
 - **Match the host.** Tailor every command to the OS, distro, shell and
   `available_tools`. Do not invoke a package manager or utility that is
@@ -75,7 +97,7 @@ from much earlier in the session.
   role are sensitive: fetch from the metadata service only when the task
   needs them.
 
-## 3. Domain notes
+## 4. Domain notes
 
 Read [references/host-notes.md](references/host-notes.md) when the task
 touches any of: systemd service scope and logs, failed units, memory
