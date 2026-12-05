@@ -1,8 +1,12 @@
 # sys_skill
 
-Host-administration skill for agent sessions (Claude Code, and other hosts
-that load `SKILL.md` skills), built from what sys_agent learned. The host
-session supplies the model and tool calling; this skill supplies host
+Host-administration skill for agent sessions (Claude Code, Codex, and
+other hosts that load `SKILL.md` skills), built from what
+[sys_agent](https://github.com/mikeoc61/sys_agent) learned. sys_agent is a
+standalone, single-file host-aware shell agent that works with several
+model providers (OpenAI, Anthropic, DeepSeek); this repo carries its host
+knowledge, command runner and deny list into agents you already use. The
+host session supplies the model and tool calling; this skill supplies host
 facts and field-tested rules.
 
 ## Layout
@@ -69,7 +73,7 @@ codex plugin add sys-host@sys-skill
 Then open `/hooks` in Codex and trust the sys-host hook; it does not run
 until you do. Codex copies the plugin into its cache, so pick up a new
 version by running `codex plugin add sys-host@sys-skill` again (and
-re-trusting the hook if it changed).
+re-trusting the hook if `hooks.json` changed).
 
 ## Audit log
 
@@ -131,8 +135,12 @@ where it happened, in sys_agent's record format (see sys_agent's
     under `codex exec` was blocked ("hook: PreToolUse Blocked") and logged
     as a `deny` record with the Codex session id. The hook runs only after
     it is trusted in Codex's `/hooks`; the trust is saved in
-    `~/.codex/config.toml` under `[hooks.state]` with content hashes, so a
-    changed hook needs trusting again after a reinstall. `/hooks` labels
+    `~/.codex/config.toml` under `[hooks.state]` with content hashes. The
+    hashes cover the `hooks.json` entry (with the plugin path expanded, so
+    they differ between machines), not `deny_hook.py`: a changed
+    `hooks.json` needs trusting again after a reinstall, but a changed
+    script runs without asking. Review script changes before reinstalling
+    or upgrading. `/hooks` labels
     the hook with its `statusMessage` ("sys-host deny-list check"), but
     only once it is trusted; before that it shows "Unnamed hook".
   - OpenAI's docs call hooks "a useful guardrail, not a complete
