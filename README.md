@@ -5,6 +5,10 @@ machines, locally or over SSH. It identifies the host first so it can choose
 commands that fit the operating system and available tools. It starts with
 read-only diagnostics and makes changes when you ask.
 
+In both tools, `sys-host` is a **plugin** (installed as `sys-host@sys-skill`)
+made of a **skill** (`sys-host:sys-host`: the instructions, scripts and notes
+the agent follows) and a **hook** (the deny check run before each Bash call).
+
 ## Why use it
 
 Claude Code and Codex can already run shell commands. `sys-host` adds what
