@@ -5,6 +5,32 @@ machines, locally or over SSH. It identifies the host first so it can choose
 commands that fit the operating system and available tools. It starts with
 read-only diagnostics and makes changes when you ask.
 
+## Why use it
+
+Claude Code and Codex can already run shell commands. `sys-host` adds what
+they lack about running them on a real machine, drawn from
+[sys_agent](https://github.com/mikeoc61/sys_agent), a standalone host-aware
+shell agent:
+
+- **Right command the first time.** A one-second snapshot of the OS, init
+  system, installed tools, disks and hardware means the agent does not
+  guess at package managers, service names or flags, locally or over SSH.
+- **Commands that cannot hang or flood the session.** The runner closes
+  stdin (a password prompt fails instead of waiting), enforces a timeout,
+  stops the whole process group on the remote host as well as locally, and
+  caps output so a large log does not fill the agent's context.
+- **Field-tested judgement.** Notes on reading macOS memory pressure,
+  SMART and NVMe health, Raspberry Pi throttling, systemd scope and more,
+  plus rules against common mistakes: calling memory healthy from the free
+  percentage, clearing caches as a speed fix, retrying sudo without a
+  terminal, or claiming a sensor is absent without checking.
+- **A guard that does not depend on permission settings.** A hard-deny
+  list (recursive delete or chmod of `/`, `mkfs`, `dd` onto a disk, fork
+  bombs) is checked before Bash runs, even inside `bash -c` or `ssh host
+  ...`, and every block is logged.
+- **A record on each host.** The runner appends what it ran to an audit
+  log on the machine where it ran.
+
 ## Install
 
 You need Python 3.9 or later on the machine running the agent. For remote tasks,
