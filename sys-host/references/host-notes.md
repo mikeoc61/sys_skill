@@ -46,6 +46,44 @@ and reboot recency. Use `date` / `uptime` for live values.
     (on Debian `/etc/sysctl.conf` loads as `99-sysctl.conf`). `swap_kinds`
     and `zswap` say what backs swap.
 
+### Memory on macOS
+
+None of the Linux notes above apply (no cgroups, PSI or swappiness). The
+measures, one command each:
+
+- `sysctl kern.memorystatus_vm_pressure_level` is the headline: the
+  kernel's pressure level (1 normal, 2 warn, 4 critical). Check it on
+  every memory question.
+- `memory_pressure -Q` prints "System-wide memory free percentage". It
+  can read a healthy 45% while the level is warn, so never call pressure
+  normal from the percentage alone.
+- `vm_stat`: read the page size from its header (16 KiB on Apple silicon,
+  4 KiB on Intel). "Pages free" near zero is normal (file cache fills
+  RAM), so do not flag it. "Pages occupied by compressor" is the RAM the
+  compressor uses; "Pages stored in compressor" is the data it holds.
+  Their ratio is the compression ratio, and a large compressor (a third
+  of RAM or more) means the machine is short of memory even when the
+  pressure level is normal.
+- `sysctl vm.swapusage`: macOS adds swap files under `/private/var/vm` as
+  needed, so `total` grows and is not a cap.
+- `Swapins`, `Swapouts`, `Compressions` and `Pageouts` in `vm_stat` count
+  since boot. Judge them by the change between two samples a minute or
+  more apart, not by size: high swap with a flat `Swapouts` is leftover
+  from earlier pressure, not current pressure.
+- Per-process memory: `ps` RSS leaves out compressed and swapped pages, so
+  it undercounts idle apps. `top -l 1 -o mem -n 15 -stats pid,command,mem`
+  sorts by memory footprint, which includes them; use it first. It also
+  surfaces system processes that `ps` hides: `loginwindow`,
+  `WindowServer` and `authd` can grow to gigabytes over a long uptime.
+  Its header line `PhysMem: ... (N wired, N compressor)` and the
+  swapins/swapouts totals give a one-command summary. Sum helper processes by
+  name (Chrome and Electron renderers, `Code Helper`) to get per-app
+  totals. `com.apple.WebKit.WebContent` serves Safari and every app that
+  embeds WebKit, so do not attribute it to Safari without checking.
+- macOS has no swap-off or OOM-killer tuning to suggest. Relief is
+  quitting apps or closing tabs, and a restart clears swap built up over
+  a long uptime (a change: only on request).
+
 ## Cloud VMs
 
 `hardware.cloud` (aws, gcp, azure, oci) is classified from DMI. Storage is
