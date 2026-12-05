@@ -5,7 +5,7 @@
   "author": {
     "name": "mikeoc61"
   },
-  "skills": "./",
+  "skills": "./skills/",
   "hooks": "./hooks/hooks.json",
   "interface": {
     "displayName": "sys-host",

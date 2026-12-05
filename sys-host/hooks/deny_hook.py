@@ -3,7 +3,7 @@
 hard-deny list (recursive rm/chmod of /, mkfs, dd or redirection onto a raw
 block device, fork bomb).
 
-The rules are is_denied() from scripts/run.py, a verbatim copy of
+The rules are is_denied() from skills/sys-host/scripts/run.py, a verbatim copy of
 sys_agent's. Because a host agent often wraps the real command, the hook
 also looks one level in, recursively up to MAX_DEPTH:
   - `sh|bash|zsh|dash|ksh -c '<cmd>'`
@@ -32,7 +32,8 @@ import shlex
 import sys
 
 sys.path.insert(0, os.path.join(
-    os.path.dirname(os.path.abspath(__file__)), os.pardir, "scripts"))
+    os.path.dirname(os.path.abspath(__file__)), os.pardir, "skills", "sys-host",
+    "scripts"))
 from run import _deny_real_argv, audit, is_denied  # noqa: E402
 
 MAX_DEPTH = 4

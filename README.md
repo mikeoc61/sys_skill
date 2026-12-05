@@ -7,27 +7,30 @@ facts and field-tested rules.
 
 ## Layout
 
-- `sys-host/SKILL.md`: workflow and rules.
-- `sys-host/scripts/host_facts.py`: stdlib collector (Python 3.9+), prints
+`sys-host/` is the plugin; the skill lives in `sys-host/skills/sys-host/`
+(the `skills/<name>/SKILL.md` layout both Claude Code and Codex discover).
+
+- `skills/sys-host/SKILL.md`: workflow and rules.
+- `skills/sys-host/scripts/host_facts.py`: stdlib collector (Python 3.9+), prints
   JSON. Copied from sys_agent's "Host fact-gathering" section; the header
   names the sys_agent revision it came from.
-- `sys-host/scripts/run.py`: command runner (Python 3.9+, POSIX). Copied
+- `skills/sys-host/scripts/run.py`: command runner (Python 3.9+, POSIX). Copied
   from sys_agent's `execute()` and helpers: timeout, process-group
   teardown, per-stream capture cap (exit 125), middle-cut output, JSON
   result. Adds a CLI and SIGTERM/SIGHUP teardown. Also carries sys_agent's
   hard-deny list (`is_denied()` and its tables), checked on the decoded
   command before anything runs (exit 126).
-- `sys-host/hooks/deny_hook.py` + `hooks/hooks.json`: Claude Code
+- `hooks/deny_hook.py` + `hooks/hooks.json`: Claude Code
   `PreToolUse` hook on Bash applying the same `is_denied()` (imported from
   run.py), also looking inside `sh -c`, `ssh host <cmd>` and
   `run.py -- / --b64 <literal>` wrappers.
-- `sys-host/.claude-plugin/plugin.json`: makes `sys-host/` a plugin whose
-  root is also its skill (`"skills": ["./"]`).
-- `tests/test_deny.py`, `tests/test_audit.py`: deny-list and audit-log
+- `.claude-plugin/plugin.json` and `.codex-plugin/plugin.json`: plugin
+  manifests for Claude Code and Codex, both pointing at `skills/`.
+- `tests/test_deny.py`, `tests/test_audit.py` (repo root): deny-list and audit-log
   tests (NO-SPAWN: `execute()` is stubbed; deny tests include mutation
   checks; neither touches the real audit log). Run
   `python3 -B tests/test_deny.py` and `python3 -B tests/test_audit.py`.
-- `sys-host/references/host-notes.md`: domain notes loaded on demand.
+- `skills/sys-host/references/host-notes.md`: domain notes loaded on demand.
 
 ## Install (Claude Code)
 
@@ -81,9 +84,14 @@ where it happened, in sys_agent's record format (see sys_agent's
 - Codex (codex-cli 0.171.0-alpha bundled with ChatGPT.app 26.1120, and
   Homebrew codex-cli 0.174.0; both share `~/.codex`, so one install and
   one hook trust serve both):
-  - Skill: verified. Codex finds it through `.agents/skills/sys-host`
-    (repo level, or `~/.agents/skills` for the user) and lists it as
-    `sys-host:sys-host`. It does not read `~/.claude/skills`.
+  - Skill: loaded from the plugin's `skills/` folder, listed as
+    `sys-host:sys-host`. Codex only finds skills in `<name>/SKILL.md`
+    subfolders: with `"skills": "./"` and `SKILL.md` at the plugin root
+    it silently loaded none. It does not read `~/.claude/skills`.
+  - Sandbox: under Codex's `workspace-write` sandbox, `ps` and `top` fail
+    with "operation not permitted" and `pmset -g therm` with an IOKit
+    error; with sandbox approvals off Codex cannot ask to run them
+    outside it.
   - Plugin: `sys-host/.codex-plugin/plugin.json` plus a local marketplace
     at `.agents/plugins/marketplace.json` (repo root). Install with
     `codex plugin marketplace add ~/projects/sys_skill` and

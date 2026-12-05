@@ -92,6 +92,11 @@ asked for it.
   or work around the prompt (`sudo -S`, askpass, piped passwords).
   `running_as_root`: omit sudo. `not_installed`: no sudo. Absent: probe
   was inconclusive; one attempt will tell.
+- **Sandboxed shells.** If `ps`, `top` or `pmset` fail with "operation
+  not permitted" or an IOKit error, the host agent's sandbox is blocking
+  them, not the host. Say so, ask the user to approve running them
+  outside the sandbox or to run them and paste the output, and do not
+  present conclusions that needed them as measured.
 - **Snapshot is not live state.** `running_services`, `failed_services`,
   `top_processes`, `uptime_hours` were captured when the collector ran.
   Use them for names and orientation; answer any question about current

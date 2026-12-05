@@ -21,7 +21,7 @@ import sys
 import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SCRIPTS = os.path.join(ROOT, "sys-host", "scripts")
+SCRIPTS = os.path.join(ROOT, "sys-host", "skills", "sys-host", "scripts")
 HOOK = os.path.join(ROOT, "sys-host", "hooks", "deny_hook.py")
 sys.path[:0] = [SCRIPTS]
 sys.dont_write_bytecode = True
