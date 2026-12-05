@@ -25,24 +25,51 @@ facts and field-tested rules.
   run.py), also looking inside `sh -c`, `ssh host <cmd>` and
   `run.py -- / --b64 <literal>` wrappers.
 - `.claude-plugin/plugin.json` and `.codex-plugin/plugin.json`: plugin
-  manifests for Claude Code and Codex, both pointing at `skills/`.
+  manifests for Claude Code and Codex, both pointing at `skills/`. The
+  marketplaces that list the plugin are at the repo root.
 - `tests/test_deny.py`, `tests/test_audit.py` (repo root): deny-list and audit-log
   tests (NO-SPAWN: `execute()` is stubbed; deny tests include mutation
   checks; neither touches the real audit log). Run
   `python3 -B tests/test_deny.py` and `python3 -B tests/test_audit.py`.
 - `skills/sys-host/references/host-notes.md`: domain notes loaded on demand.
 
-## Install (Claude Code)
+## Install
+
+Needs `python3` (3.9+) on the machine running the agent, and on any remote
+host you point it at.
+
+### Claude Code
 
 ```bash
-ln -s ~/projects/sys_skill/sys-host ~/.claude/skills/sys-host
+claude plugin marketplace add mikeoc61/sys_skill
+claude plugin install sys-host@sys-skill
 ```
 
-Because `sys-host/` has a `.claude-plugin/plugin.json`, Claude Code loads
-the link as the plugin `sys-host@skills-dir` (skill plus deny hook) in new
-sessions, or after `/reload-plugins`. The hook then applies to every Bash
-call in every session, not only host tasks. Disable it with
-`claude plugin disable sys-host@skills-dir`.
+Or, inside a session: `/plugin install sys-host --marketplace mikeoc61/sys_skill`
+(Claude Code 2.1.275 or later). Start a new session or run `/reload-plugins`.
+The plugin adds the skill and the deny hook; the hook applies to every
+Bash call in every session, not only host tasks. Disable it with
+`claude plugin disable sys-host@sys-skill`.
+
+For development from a clone, link the plugin folder instead (it loads as
+`sys-host@skills-dir`; do not install both ways at once, or the hook runs
+twice):
+
+```bash
+ln -s "$PWD/sys-host" ~/.claude/skills/sys-host
+```
+
+### Codex
+
+```bash
+codex plugin marketplace add mikeoc61/sys_skill
+codex plugin add sys-host@sys-skill
+```
+
+Then open `/hooks` in Codex and trust the sys-host hook; it does not run
+until you do. Codex copies the plugin into its cache, so pick up a new
+version by running `codex plugin add sys-host@sys-skill` again (and
+re-trusting the hook if it changed).
 
 ## Audit log
 
@@ -68,17 +95,17 @@ where it happened, in sys_agent's record format (see sys_agent's
 ## Status
 
 - Collector verified identical to sys_agent's `gather_host_facts()` (stable
-  keys) on the M3 Mac and on myhost over ssh; runs under Python 3.9 and 3.11.
+  keys) on macOS and on a Raspberry Pi over ssh; runs under Python 3.9 and 3.11.
 - Runner copy verified identical to sys_agent v1.32.0's `CmdResult`,
   `_terminate_group`, `_decode_output` and `execute()`; tested locally
-  (Python 3.9 and 3.15) and on myhost over ssh: exit codes, clipping,
+  (Python 3.9 and 3.15) and on a Raspberry Pi over ssh: exit codes, clipping,
   output cap, timeout and SIGTERM both leave no processes behind.
 - Deny list copied verbatim from sys_agent v1.32.0 (`_FORKBOMB_RE`,
   `_DENY_*`, `_deny_*`, `is_denied()`); `tests/test_deny.py` passes.
   Hook confirmed live in Claude Code 2.1.311 (direct, `bash -c` and
   `ssh` forms blocked; ordinary commands unaffected).
 - Audit log: `tests/test_audit.py` passes; confirmed live (hook deny
-  record on the Mac, run.py `run` record on myhost).
+  record on the Mac, run.py `run` record on the Pi).
 - Both scripts are copies: re-sync by hand when the matching sys_agent
   sections change.
 - Codex (codex-cli 0.171.0-alpha bundled with ChatGPT.app 26.1120, and
@@ -92,10 +119,9 @@ where it happened, in sys_agent's record format (see sys_agent's
     with "operation not permitted" and `pmset -g therm` with an IOKit
     error; with sandbox approvals off Codex cannot ask to run them
     outside it.
-  - Plugin: `sys-host/.codex-plugin/plugin.json` plus a local marketplace
-    at `.agents/plugins/marketplace.json` (repo root). Install with
-    `codex plugin marketplace add ~/projects/sys_skill` and
-    `codex plugin add sys-host@sys-skill`. Codex copies the plugin into
+  - Plugin: `sys-host/.codex-plugin/plugin.json` plus the marketplace
+    at `.agents/plugins/marketplace.json` (repo root; Claude Code's is
+    `.claude-plugin/marketplace.json`). See Install. Codex copies the plugin into
     `~/.codex/plugins/cache/sys-skill/sys-host/<version>`, so repo edits
     need a reinstall (or a version bump) to reach Codex.
   - Hook: verified. `deny_hook.py` and `hooks.json` work unchanged: Codex

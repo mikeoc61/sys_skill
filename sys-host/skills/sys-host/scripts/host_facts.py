@@ -2,7 +2,7 @@
 """Print a JSON snapshot of stable host facts for an agent's first turn.
 
 Extracted from sys_agent.py (v1.32.0), the "Host fact-gathering" section,
-unchanged apart from this header and main(). Stdlib only; read-only probes.
+unchanged apart from this header, main() and one comment example. Stdlib only; read-only probes.
 Usage: host_facts.py [--verbose]
 """
 
@@ -102,7 +102,7 @@ def _gather_memory_policy_linux() -> dict[str, Any]:
     MemoryMax= inert while `systemctl show` still prints them; and on Debian
     /etc/sysctl.conf (linked as 99-sysctl.conf) loads after most
     /etc/sysctl.d files and silently overrides them. Raw /proc/cmdline is
-    deliberately not read: it holds both requests (myhost carries
+    deliberately not read: it holds both requests (a Pi can carry
     cgroup_disable= AND cgroup_enable=) plus root=PARTUUID identifiers.
 
       cgroup         v2 | hybrid | v1

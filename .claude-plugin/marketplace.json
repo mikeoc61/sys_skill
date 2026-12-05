@@ -1,0 +1,14 @@
+{
+  "name": "sys-skill",
+  "description": "sys-host: host diagnosis and administration for Claude Code, with a hard-deny hook.",
+  "owner": {
+    "name": "mikeoc61"
+  },
+  "plugins": [
+    {
+      "name": "sys-host",
+      "source": "./sys-host",
+      "description": "Diagnose and administer Linux and macOS hosts, local or over ssh, with sys_agent's host facts, command runner and hard-deny list."
+    }
+  ]
+}
