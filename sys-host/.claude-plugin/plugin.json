@@ -1,0 +1,12 @@
+{
+  "$schema": "https://anthropic.com/claude-code/plugin.schema.json",
+  "name": "sys-host",
+  "version": "0.1.0",
+  "description": "Diagnose and administer Linux and macOS hosts, local or over ssh, with sys_agent's host facts, command runner and hard-deny list.",
+  "author": {
+    "name": "mikeoc61"
+  },
+  "skills": [
+    "./"
+  ]
+}

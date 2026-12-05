@@ -1,0 +1,17 @@
+{
+  "description": "Refuse Bash commands on sys_agent's hard-deny list (rm -rf /, mkfs, dd onto a block device, fork bomb).",
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/deny_hook.py\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

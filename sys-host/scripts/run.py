@@ -2,15 +2,18 @@
 """Run one shell command with sys_agent's safeguards and print a JSON result.
 
 Extracted from sys_agent.py (v1.32.0): the output and timeout constants,
-CmdResult, _terminate_group, _decode_output and execute() are unchanged;
-only this header, the signal handling and main() are new. Stdlib only,
-Python 3.9+, POSIX.
+the hard-deny list (_FORKBOMB_RE, _DENY_* tables, _deny_* helpers,
+is_denied), CmdResult, _terminate_group, _decode_output and execute() are
+unchanged; only this header, the signal handling and main() are new. In
+this skill there is no approval prompt, so the deny list is the last check
+before a command runs. Stdlib only, Python 3.9+, POSIX.
 
 Usage:
   run.py [--timeout SECONDS] -- COMMAND...      (words joined with spaces)
   run.py [--timeout SECONDS] --b64 BASE64       (command base64-encoded)
 
-The command runs under /bin/sh in its own session with stdin at /dev/null.
+A command matching the hard-deny list is not run (exit 126). Otherwise it
+runs under /bin/sh in its own session with stdin at /dev/null.
 On timeout (exit 124) or when a stream passes OUTPUT_CAPTURE_MAX_BYTES
 (exit 125) the whole process group is stopped. Prints one JSON object
 {returncode, stdout, stderr, truncated}, each stream clipped to
@@ -23,6 +26,8 @@ import base64
 import binascii
 import json
 import os
+import re
+import shlex
 import signal
 import subprocess
 import sys
@@ -45,6 +50,123 @@ OUTPUT_CAPTURE_MAX_BYTES = 4 * 1024 * 1024
 # Allow time for package upgrades on slower hosts. Stop the whole process
 # group on timeout so helpers such as dpkg do not keep running on their own.
 COMMAND_TIMEOUT = 120                          # override: SYS_COMMAND_TIMEOUT
+
+
+# Block these dangerous patterns even after approval. This is a backstop, not
+# the security boundary: the approval prompt is the gate. The checks inspect
+# arguments, so "rm -rf /home/x" can still reach the approval prompt
+# while "rm -rf /" and "sudo rm -rf /*" are blocked.
+
+# Check for fork bombs before splitting on shell separators.
+_FORKBOMB_RE = re.compile(r":\s*\(\s*\)\s*\{\s*:\s*\|\s*:\s*&?\s*\}\s*;\s*:")
+
+# Shell segment separators: ; newline && || | and a bare & (but not >& / 2>&1).
+_DENY_SEG_RE = re.compile(r";|\n|&&|\|\||\||(?<![>\d])&(?!>)")
+
+# Wrapper commands whose real target is a later token.
+_DENY_WRAPPERS = frozenset((
+    "sudo", "doas", "env", "nice", "ionice", "nohup", "time",
+    "command", "exec", "stdbuf", "setsid", "timeout",
+))
+# Wrapper options that consume the following token as their value.
+_DENY_OPTS_WITH_VALUE = frozenset((
+    "-u", "--user", "-g", "--group", "-n", "-c", "-C", "--chdir",
+    "-k", "--signal", "-s", "--kill-after",
+))
+
+_DENY_RECURSIVE_SHORT = re.compile(r"^-[a-zA-Z]*[rR][a-zA-Z]*$")
+_DENY_ROOT_TARGETS = frozenset(("/", "/*", "/.", "//"))
+_DENY_BLOCKDEV_RE = re.compile(r"/dev/(?:sd|nvme|mmcblk|vd|hd|disk|loop)\w*\Z")
+_DENY_OF_DEV_RE = re.compile(
+    r"\Aof=/dev/(?:sd|nvme|mmcblk|vd|hd|disk|loop)\w*", re.I)
+_DENY_REDIR_RE = re.compile(r"\A\d?>>?\|?(.*)\Z")
+
+
+def _deny_real_argv(tokens: list[str]) -> list[str]:
+    """Strip VAR=val assignments and wrapper commands; return the real argv."""
+    i = 0
+    while i < len(tokens):
+        t = tokens[i]
+        if (not t.startswith("-") and "=" in t
+                and t.split("=", 1)[0].isidentifier()):
+            i += 1
+            continue
+        base = t.rsplit("/", 1)[-1]
+        if base in _DENY_WRAPPERS:
+            i += 1
+            while i < len(tokens) and tokens[i].startswith("-"):
+                consumes = tokens[i] in _DENY_OPTS_WITH_VALUE
+                i += 1
+                if consumes and i < len(tokens):
+                    i += 1
+            # timeout takes a mandatory positional DURATION before the command.
+            if base == "timeout" and i < len(tokens):
+                i += 1
+            continue
+        return tokens[i:]
+    return []
+
+
+def _deny_is_recursive(flags: list[str]) -> bool:
+    return any(f == "--recursive" or _DENY_RECURSIVE_SHORT.match(f)
+               for f in flags)
+
+
+def _deny_argv(argv: list[str]) -> str | None:
+    if not argv:
+        return None
+    cmd = argv[0].rsplit("/", 1)[-1]
+    args = argv[1:]
+    flags = [a for a in args if a.startswith("-") and a != "-"]
+    positionals = [a for a in args if not a.startswith("-")]
+    if cmd == "rm" and _deny_is_recursive(flags):
+        if any(p in _DENY_ROOT_TARGETS for p in positionals):
+            return "recursive delete targeting the filesystem root"
+    if cmd == "chmod" and _deny_is_recursive(flags):
+        # chmod's first positional is the mode; path operands follow.
+        if any(p in _DENY_ROOT_TARGETS for p in positionals[1:]):
+            return "recursive chmod on the filesystem root"
+    if cmd == "mkfs" or cmd.startswith("mkfs."):
+        return "filesystem format (mkfs)"
+    if cmd == "dd" and any(_DENY_OF_DEV_RE.match(a) for a in args):
+        return "dd writing directly to a raw block device"
+    return None
+
+
+def _deny_redirect(tokens: list[str]) -> str | None:
+    for j, t in enumerate(tokens):
+        m = _DENY_REDIR_RE.match(t)
+        if not m:
+            continue
+        target = m.group(1) or (tokens[j + 1] if j + 1 < len(tokens) else "")
+        if _DENY_BLOCKDEV_RE.match(target):
+            return "redirection overwriting a raw block device"
+    return None
+
+
+def is_denied(cmd: str) -> str | None:
+    """
+    Return a human-readable reason if cmd matches a hard-deny rule, else None.
+    Intent-based: each ;|&&-separated segment is tokenised and its real argv
+    (past VAR=val assignments and sudo/env/timeout wrappers) is inspected, so
+    legitimate non-root targets are permitted and trivial reformatting
+    (flag order, extra spaces, /bin/rm) does not evade the rule.
+    """
+    if _FORKBOMB_RE.search(cmd):
+        return "fork bomb"
+    for seg in _DENY_SEG_RE.split(cmd):
+        seg = seg.strip()
+        if not seg:
+            continue
+        try:
+            toks = shlex.split(seg)
+        except ValueError:
+            # Unbalanced quotes — fall back to a whitespace split.
+            toks = seg.split()
+        why = _deny_argv(_deny_real_argv(toks)) or _deny_redirect(toks)
+        if why:
+            return why
+    return None
 
 
 @dataclass
@@ -309,6 +431,14 @@ def main(argv: list[str]) -> int:
     if not cmd or not cmd.strip():
         print(USAGE, file=sys.stderr)
         return 2
+    deny = is_denied(cmd)
+    if deny:
+        print(CmdResult(cmd, 126, "", (
+            f"BLOCKED by the sys-host deny list: {deny}. The command was not "
+            "run. This is not overridable from the agent; if the operation "
+            "is really intended, the user must run it in their own "
+            "terminal.")).as_tool_payload())
+        return 126
     for sig in (signal.SIGTERM, signal.SIGHUP):
         signal.signal(sig, _interrupt)
     try:

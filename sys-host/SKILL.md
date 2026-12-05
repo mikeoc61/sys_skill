@@ -33,7 +33,15 @@ timeout or interrupt so helpers are not orphaned, and capture stopped past
 4 MiB per stream. It prints one JSON object `{returncode, stdout, stderr,
 truncated}` with each stream cut to 8000 characters from the middle, and
 exits with the command's code: 124 timeout, 125 output limit (narrow the
-command and rerun), 130 interrupted.
+command and rerun), 130 interrupted, 126 blocked.
+
+A short hard-deny list (recursive `rm`/`chmod` of `/`, `mkfs`, `dd` or
+redirection onto a raw block device, fork bombs) is checked by run.py on
+the decoded command and, in Claude Code, by this plugin's PreToolUse hook
+on every Bash call. A blocked command is not run and cannot be unblocked
+from the session: do not rephrase or obfuscate it to get past the check.
+Tell the user what was blocked and, if the operation is really intended,
+give them the command to run in their own terminal.
 
 - Remote host (always; teardown then happens on the remote side):
   `ssh <host> python3 - --b64 "$(printf '%s' '<command>' | base64)" < <skill-dir>/scripts/run.py`
