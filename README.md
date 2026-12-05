@@ -78,4 +78,27 @@ where it happened, in sys_agent's record format (see sys_agent's
   record on the Mac, run.py `run` record on myhost).
 - Both scripts are copies: re-sync by hand when the matching sys_agent
   sections change.
-- Codex: skill directory and hook support not yet verified.
+- Codex (codex-cli 0.171.0-alpha bundled with ChatGPT.app 26.1120):
+  - Skill: verified. Codex finds it through `.agents/skills/sys-host`
+    (repo level, or `~/.agents/skills` for the user) and lists it as
+    `sys-host:sys-host`. It does not read `~/.claude/skills`.
+  - Plugin: `sys-host/.codex-plugin/plugin.json` plus a local marketplace
+    at `.agents/plugins/marketplace.json` (repo root). Install with
+    `codex plugin marketplace add ~/projects/sys_skill` and
+    `codex plugin add sys-host@sys-skill`. Codex copies the plugin into
+    `~/.codex/plugins/cache/sys-skill/sys-host/<version>`, so repo edits
+    need a reinstall (or a version bump) to reach Codex.
+  - Hook: verified. `deny_hook.py` and `hooks.json` work unchanged: Codex
+    sends shell calls to `PreToolUse` as `tool_name` `Bash` with a string
+    `tool_input.command`, honours the same `hookSpecificOutput` deny and
+    sets `CLAUDE_PLUGIN_ROOT`. A harmless probe (`mkfs.sysskillprobe`)
+    under `codex exec` was blocked ("hook: PreToolUse Blocked") and logged
+    as a `deny` record with the Codex session id. The hook runs only after
+    it is trusted in Codex's `/hooks`; the trust is saved in
+    `~/.codex/config.toml` under `[hooks.state]` with content hashes, so a
+    changed hook will likely need trusting again after a reinstall.
+  - OpenAI's docs call hooks "a useful guardrail, not a complete
+    enforcement boundary": input later written to a running command
+    (`write_stdin`) is not checked again, and some tool paths may opt out.
+  - run.py's own deny check and audit log work under Codex as anywhere,
+    since they do not depend on the host agent.

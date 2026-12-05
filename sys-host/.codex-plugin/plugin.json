@@ -1,0 +1,15 @@
+{
+  "name": "sys-host",
+  "version": "0.1.0",
+  "description": "Diagnose and administer Linux and macOS hosts, local or over ssh, with sys_agent's host facts, command runner and hard-deny list.",
+  "author": {
+    "name": "mikeoc61"
+  },
+  "skills": "./",
+  "hooks": "./hooks/hooks.json",
+  "interface": {
+    "displayName": "sys-host",
+    "shortDescription": "Host diagnosis and administration with a hard-deny guard",
+    "category": "Developer Tools"
+  }
+}
