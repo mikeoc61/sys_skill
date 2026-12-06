@@ -79,7 +79,13 @@ def reset(version: str = "0.2.0", fail: bool = False) -> None:
 
 CLAUDE = fake_root(".claude", "plugins", "cache", "sys-skill", "sys-host", "0.1.0")
 CODEX = fake_root(".codex", "plugins", "cache", "sys-skill", "sys-host", "0.1.0")
-CURRENT = fake_root("current", "sys-host", version="0.2.0")
+def mkt_root(name: str, version: str, marketplace: str = "sys-skill") -> str:
+    return fake_root(name, "plugins", "cache", marketplace, "sys-host", version,
+                     version=version)
+
+
+CURRENT = mkt_root("current", "0.2.0")
+DIRECTORY = mkt_root("directory", "0.1.0", marketplace="claude-plugins-official")
 DEV = fake_root("checkout", "sys-host")
 os.makedirs(os.path.join(TMP, "checkout", ".git"))
 
@@ -93,14 +99,16 @@ ok("codex plugin add" in m and "claude plugin" not in m, "codex: notice with cod
 ok(len(FETCHES) == 1, "cache: second session within a day does not fetch")
 ok(u.notice(CURRENT) is None, "up to date: no notice")
 reset("0.10.0")
-ok(u.notice(fake_root("v9", version="0.9.0")) is not None,
+ok(u.notice(mkt_root("v9", "0.9.0")) is not None,
    "versions compare numerically (0.10.0 > 0.9.0)")
 reset("0.1.0")
-ok(u.notice(fake_root("newer", version="0.2.0")) is None, "installed newer than GitHub: silent")
+ok(u.notice(mkt_root("newer", "0.2.0")) is None, "installed newer than GitHub: silent")
 
 # --- skipped or failing -------------------------------------------------------
 reset()
 ok(u.notice(DEV) is None and FETCHES == [], "dev checkout: skipped without fetching")
+ok(u.notice(DIRECTORY) is None and FETCHES == [],
+   "other marketplace (directory install): skipped without fetching")
 os.environ["SYS_UPDATE_CHECK"] = "off"
 ok(u.notice(CLAUDE) is None and FETCHES == [], "SYS_UPDATE_CHECK=off: skipped")
 del os.environ["SYS_UPDATE_CHECK"]

@@ -1,12 +1,19 @@
 {
   "$schema": "https://anthropic.com/claude-code/plugin.schema.json",
   "name": "sys-host",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Diagnose and administer Linux and macOS hosts, local or over ssh, with sys_agent's host facts, command runner and hard-deny list.",
   "author": {
     "name": "mikeoc61"
   },
   "skills": [
     "./skills/sys-host"
-  ]
+  ],
+  "network": {
+    "hosts": [
+      "raw.githubusercontent.com"
+    ]
+  },
+  "license": "MIT",
+  "repository": "https://github.com/mikeoc61/sys_skill"
 }

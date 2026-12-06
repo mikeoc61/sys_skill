@@ -25,8 +25,13 @@
   once per 24 hours, cached in `~/.config/sys_skill/update-check.json`, 3 s
   timeout) and prints a `systemMessage` notice when GitHub is newer. It is
   silent on any failure, skips development checkouts (a `.git` beside the
-  plugin folder), and honours `SYS_UPDATE_CHECK=off`. `--status` prints the
+  plugin folder) and installs from any marketplace other than `sys-skill`
+  (such as the Claude plugin directory, which delivers its own updates), and honours `SYS_UPDATE_CHECK=off`. `--status` prints the
   result for debugging.
+- [`sys-host/.claude-plugin/icon.png`](../sys-host/.claude-plugin/icon.png)
+  is the directory listing icon (1024 px PNG), rendered from
+  [`docs/icon.svg`](icon.svg). The directory keeps the first icon submitted,
+  so later changes do not update the listing.
 - The [Claude Code manifest](../sys-host/.claude-plugin/plugin.json) and [Codex
   manifest](../sys-host/.codex-plugin/plugin.json) live under `sys-host/`. Their
   marketplace manifests are at
@@ -80,8 +85,11 @@ whether to show its notice.
    [`.codex-plugin/plugin.json`](../sys-host/.codex-plugin/plugin.json);
    `tests/test_update.py` fails if they differ.
 2. Run the tests, commit, and push to `main`. Optionally tag the commit
-   (`git tag v0.2.0 && git push --tags`).
-3. If `hooks.json` changed, Codex users must trust the hooks again in
+   (`git tag v0.2.1 && git push --tags`).
+3. Run `claude plugin validate sys-host --profile directory`. A
+   directory-listed version also needs the portal's review before it reaches
+   directory users.
+4. If `hooks.json` changed, Codex users must trust the hooks again in
    `/hooks`; say so in the release notes.
 
 ## Audit log reference

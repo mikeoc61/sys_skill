@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#123a5c"/>
+      <stop offset="1" stop-color="#0a1f33"/>
+    </linearGradient>
+    <linearGradient id="area" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#34d399" stop-opacity="0.35"/>
+      <stop offset="1" stop-color="#34d399" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="metal" cx="0.38" cy="0.35" r="0.75">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="0.55" stop-color="#cbd5e1"/>
+      <stop offset="1" stop-color="#7c8ba1"/>
+    </radialGradient>
+  </defs>
+  <rect width="1024" height="1024" rx="224" fill="url(#bg)"/>
+  <!-- graph -->
+  <g stroke="#ffffff" stroke-opacity="0.10" stroke-width="6">
+    <line x1="170" y1="300" x2="880" y2="300"/>
+    <line x1="170" y1="460" x2="880" y2="460"/>
+    <line x1="170" y1="620" x2="880" y2="620"/>
+  </g>
+  <path d="M170 160 V820 H880" fill="none" stroke="#9fb3c8" stroke-opacity="0.55" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M190 690 L290 640 L380 700 L470 520 L560 590 L660 360 L750 430 L860 230 V800 H190 Z" fill="url(#area)"/>
+  <path d="M190 690 L290 640 L380 700 L470 520 L560 590 L660 360 L750 430 L860 230" fill="none" stroke="#34d399" stroke-width="34" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- stethoscope: dark outline under light tubing -->
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <g stroke="#0a1f33" stroke-width="66">
+      <path d="M300 170 C 280 330 300 430 400 470 C 500 430 520 330 500 170"/>
+      <path d="M400 470 C 400 640 430 800 560 830 C 660 850 720 800 735 740"/>
+    </g>
+    <g stroke="#e8edf3" stroke-width="40">
+      <path d="M300 170 C 280 330 300 430 400 470 C 500 430 520 330 500 170"/>
+      <path d="M400 470 C 400 640 430 800 560 830 C 660 850 720 800 735 740"/>
+    </g>
+  </g>
+  <g stroke="#0a1f33" stroke-width="12">
+    <circle cx="300" cy="160" r="34" fill="#e8edf3"/>
+    <circle cx="500" cy="160" r="34" fill="#e8edf3"/>
+    <circle cx="740" cy="660" r="112" fill="url(#metal)" stroke-width="16"/>
+    <circle cx="740" cy="660" r="62" fill="#94a3b8" stroke="#475569" stroke-width="10"/>
+  </g>
+</svg>

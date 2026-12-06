@@ -12,7 +12,9 @@ request per CHECK_INTERVAL (the answer is cached in
 ~/.config/sys_skill/update-check.json), a short timeout, and silence on any
 failure. SYS_UPDATE_CHECK=off turns it off. The request carries nothing
 from the host. A plugin run from a git checkout (the development symlink)
-is skipped: its owner updates it with git.
+is skipped: its owner updates it with git. So is an install from any
+marketplace other than sys-skill (the Claude plugin directory, say): that
+marketplace delivers its own updates, and these commands would not apply.
 
 Usage: update_check.py            (reads the hook event on stdin)
        update_check.py --status   (prints the result, for debugging)
@@ -28,6 +30,7 @@ import urllib.request
 
 REPO = "mikeoc61/sys_skill"
 BRANCH = "main"
+MARKETPLACE = "sys-skill"
 MANIFEST = "sys-host/.claude-plugin/plugin.json"
 LATEST_URL = f"https://raw.githubusercontent.com/{REPO}/{BRANCH}/{MANIFEST}"
 CHECK_INTERVAL = 24 * 3600          # seconds between network checks
@@ -104,11 +107,18 @@ def is_dev_checkout(root: str = ROOT) -> bool:
     return os.path.exists(os.path.join(os.path.dirname(os.path.realpath(root)), ".git"))
 
 
+def from_own_marketplace(root: str = ROOT) -> bool:
+    """True when installed from the sys-skill marketplace: both agents cache
+    plugins at .../cache/<marketplace>/<plugin>/<version>."""
+    return os.path.basename(
+        os.path.dirname(os.path.dirname(os.path.realpath(root)))) == MARKETPLACE
+
+
 def notice(root: str = ROOT) -> str | None:
     """The update notice, or None (up to date, skipped, or check failed)."""
     if os.environ.get("SYS_UPDATE_CHECK", "on").strip().lower() in OFF_VALUES:
         return None
-    if is_dev_checkout(root):
+    if is_dev_checkout(root) or not from_own_marketplace(root):
         return None
     have = installed_version(root)
     latest = latest_version()

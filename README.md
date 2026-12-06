@@ -95,6 +95,25 @@ You can also ask about failed services, memory pressure, or disk health. See the
 [skill workflow](sys-host/skills/sys-host/SKILL.md) for more about how it
 handles host tasks.
 
+## What it runs and sends
+
+- **Shell hook (every Bash call).** Before each Bash call, the agent runs
+  `hooks/deny_hook.py` locally. It reads the command text, blocks commands on
+  the hard-deny list, and logs only those blocks. It changes nothing else and
+  sends nothing over the network.
+- **Update check (session start).** `hooks/update_check.py` fetches this
+  plugin's `plugin.json` from `raw.githubusercontent.com` at most once a day.
+  The request sends no data from your machine. The plugin checks only installs
+  from the `sys-skill` marketplace and runs silently on failure.
+  `SYS_UPDATE_CHECK=off` turns it off.
+- **Skill scripts (when the agent uses the skill).** `host_facts.py` reads host
+  facts locally, such as the OS, tools, disks and hardware. `run.py` runs the
+  commands the agent chooses, locally or through your own `ssh`. Both scripts
+  run only on the machine or host you target and never contact any other
+  service.
+- **Files written.** The plugin writes `~/.config/sys_skill/audit.log`, plus
+  `update-check.json` in the same directory. It writes nothing else.
+
 ## Shell checks and audit log
 
 The plugin’s shell hook and the skill’s command runner block common destructive
